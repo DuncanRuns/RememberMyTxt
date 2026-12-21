@@ -1,99 +1,136 @@
 package me.duncanruns.remembermytxt.mixin;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
 import me.duncanruns.remembermytxt.RememberMyTxt;
-import net.minecraft.client.OptionInstance;
 import net.minecraft.client.Options;
 import net.minecraft.nbt.CompoundTag;
-import org.jspecify.annotations.NonNull;
+import net.minecraft.nbt.StringTag;
+import org.jetbrains.annotations.NotNull;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.io.PrintWriter;
+import java.io.Writer;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.function.Function;
 
 @Mixin(Options.class)
 public abstract class OptionsMixin {
     @Unique
-    private CompoundTag loadedData;
+    private final Map<String, String> allOriginalValues = new HashMap<>();
+
     @Unique
-    private Map<String, String> unacceptedOptions = null;
+    private Map<String, String> unwritten = null;
 
-    @Shadow
-    protected abstract void processOptions(Options.FieldAccess access);
-
-    @Inject(method = "dataFix", at = @At("RETURN"))
-    private void storeLoadedData(CompoundTag tag, CallbackInfoReturnable<CompoundTag> cir) {
-        loadedData = cir.getReturnValue();
-    }
-
-    @Inject(method = "load", at = @At("TAIL"))
-    private void endLoadMixin(CallbackInfo info) {
-        if (this.loadedData == null) return;
-        Set<String> unacceptedKeys = new HashSet<>(this.loadedData.keySet());
-        this.processOptions(new Options.FieldAccess() {
-            @Override
-            public <T> void process(@NonNull String key, @NonNull OptionInstance<T> option) {
-                unacceptedKeys.remove(key);
-            }
-
-            @Override
-            public int process(@NonNull String key, int current) {
-                unacceptedKeys.remove(key);
-                return current;
-            }
-
-            @Override
-            public boolean process(@NonNull String key, boolean current) {
-                unacceptedKeys.remove(key);
-                return current;
-            }
-
-            @Override
-            public @NonNull String process(@NonNull String key, @NonNull String current) {
-                unacceptedKeys.remove(key);
-                return current;
-            }
-
-            @Override
-            public float process(@NonNull String key, float current) {
-                unacceptedKeys.remove(key);
-                return current;
-            }
-
-            @Override
-            public <T> @NonNull T process(@NonNull String key, @NonNull T current, @NonNull Function<String, T> decoder, @NonNull Function<T, String> encoder) {
-                unacceptedKeys.remove(key);
-                return current;
+    @WrapOperation(method = "load", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Options;dataFix(Lnet/minecraft/nbt/CompoundTag;)Lnet/minecraft/nbt/CompoundTag;"))
+    private CompoundTag onReadOptions(Options instance, CompoundTag tag, Operation<CompoundTag> original) {
+        tag.forEach((k, v) -> {
+            // All values should be StringTag
+            if (v instanceof StringTag) {
+                allOriginalValues.put(k, v.asString().get());
+            } else {
+                RememberMyTxt.LOGGER.warn("Loaded options contains a non string?");
             }
         });
-        unacceptedKeys.remove("version");
-        unacceptedOptions = new HashMap<>();
-        for (String key : unacceptedKeys) {
-            loadedData.getString(key).ifPresent(s -> {
-                RememberMyTxt.LOGGER.info("[Remember My Txt] Unaccepted Key: \"{}\" with value: {}", key, loadedData.get(key));
-                unacceptedOptions.put(key, s);
-            });
-        }
+        return original.call(instance, tag);
     }
 
-    @Inject(method = "save", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Options;processOptions(Lnet/minecraft/client/Options$FieldAccess;)V"))
-    private void writeUnacceptedMixin(CallbackInfo info, @Local(name = "writer") PrintWriter writer) {
-        if (unacceptedOptions == null) return;
-        // Unaccepted variables will be placed at the top in case they weren't accepted by the visitor during reading.
-        // This probably means that they will be written a second time later in the file, and for duplicate keys, the
-        // lowest one in the file is the one which will be loaded.
-        for (Map.Entry<String, String> entry : unacceptedOptions.entrySet()) {
-            writer.println(entry.getKey() + ":" + entry.getValue());
+    @Redirect(method = "save", at = @At(value = "NEW", target = "(Ljava/io/Writer;)Ljava/io/PrintWriter;"))
+    private PrintWriter magicalWriter(Writer out) {
+        unwritten = new HashMap<>(allOriginalValues);
+        return new PrintWriter(out) {
+            private boolean readyForValue = true;
+
+            @Override
+            public void println(int x) {
+                readyForValue = true;
+                super.println(x);
+            }
+
+            @Override
+            public void println(char x) {
+                readyForValue = true;
+                super.println(x);
+            }
+
+            @Override
+            public void println(long x) {
+                readyForValue = true;
+                super.println(x);
+            }
+
+            @Override
+            public void println(float x) {
+                readyForValue = true;
+                super.println(x);
+            }
+
+            @Override
+            public void println(char @NotNull [] x) {
+                readyForValue = true;
+                super.println(x);
+            }
+
+            @Override
+            public void println(double x) {
+                readyForValue = true;
+                super.println(x);
+            }
+
+            @Override
+            public void println(Object x) {
+                readyForValue = true;
+                super.println(x);
+            }
+
+            @Override
+            public void println(String x) {
+                if (readyForValue) {
+                    unwritten.remove(x.split(":")[0]);
+                } else {
+                    readyForValue = true;
+                }
+                super.println(x);
+            }
+
+            @Override
+            public void println(boolean x) {
+                readyForValue = true;
+                super.println(x);
+            }
+
+            @Override
+            public void println() {
+                readyForValue = true;
+                super.println();
+            }
+
+            @Override
+            public void print(String s) {
+                if (readyForValue) {
+                    unwritten.remove(s);
+                    readyForValue = false;
+                }
+                super.print(s);
+            }
+        };
+    }
+
+    @Inject(method = "save", at = @At(value = "INVOKE", target = "Ljava/io/PrintWriter;close()V"))
+    private void writeUnwritten(CallbackInfo ci, @Local PrintWriter writer) {
+        RememberMyTxt.LOGGER.info("Saving unsaved options {}", unwritten.keySet());
+        // this is still the PrintWriter that removes from unwritten, so first copy unwritten
+        for (Map.Entry<String, String> e : new HashMap<>(unwritten).entrySet()) {
+            writer.print(e.getKey());
+            writer.print(':');
+            writer.println(e.getValue());
         }
     }
 }

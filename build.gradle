@@ -5,10 +5,6 @@ plugins {
 
 version = "${project.version}+MC${project.minecraft_version}"
 
-loom {
-    accessWidenerPath = file("src/main/resources/remember-my-txt.classtweaker")
-}
-
 repositories {
 }
 
