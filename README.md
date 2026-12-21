@@ -15,14 +15,11 @@ This can very easily happen when you update your Minecraft to a newer version, a
 
 ## So what's the solution?
 
-The solution is very simple. All unrecognized options will simply be remembered, hence the name of the mod.
-The remembered options which are not already recognized by Minecraft will then be saved along with the recognized ones.
+Remember My Txt uses a mixin to preserve unrecognized options without changing how Minecraft handles recognized options.
 
-Directly after minecraft loads options.txt, it temporarily stores all the options.
-At this point, Remember My Txt comes in and stores all those options in memory in a seperate set of options called the "unaccepted".
-For every single option that Minecraft actually reads, that options gets removed from the "unaccepted" options.
-After this, we have a list of options which we know Minecraft will not save to the options.txt.
-So when Minecraft starts to save options.txt again, we can use this list of unused options and put them back in the options.txt
+When Minecraft loads `options.txt`, the mod reads the original string entries before Minecraft applies its data fixes and keeps those values in memory. When Minecraft saves its options later, the mod tracks the option keys as they are written.
+
+Before the save is finished, the mod compares the original entries with the keys Minecraft wrote and appends any entries that Minecraft did not recognize. This means missing mod options remain in `options.txt` until that mod recognizes them again.
 
 ## Usage/Legal Notes
 
