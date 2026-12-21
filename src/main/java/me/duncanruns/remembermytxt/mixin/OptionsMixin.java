@@ -18,7 +18,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.io.PrintWriter;
 import java.io.Writer;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 @Mixin(Options.class)
@@ -34,7 +33,7 @@ public abstract class OptionsMixin {
         tag.forEach((k, v) -> {
             // All values should be StringTag
             if (v instanceof StringTag) {
-                allOriginalValues.put(k, v.asString().get());
+                allOriginalValues.put(k, v.asString().orElseThrow());
             } else {
                 RememberMyTxt.LOGGER.warn("Loaded options contains a non string?");
             }
@@ -92,7 +91,7 @@ public abstract class OptionsMixin {
 
             @Override
             public void println(String x) {
-                if (readyForValue) {
+                if (readyForValue && unwritten != null) {
                     unwritten.remove(x.split(":")[0]);
                 } else {
                     readyForValue = true;
@@ -126,8 +125,12 @@ public abstract class OptionsMixin {
     @Inject(method = "save", at = @At(value = "INVOKE", target = "Ljava/io/PrintWriter;close()V"))
     private void writeUnwritten(CallbackInfo ci, @Local PrintWriter writer) {
         RememberMyTxt.LOGGER.info("Saving unsaved options {}", unwritten.keySet());
-        // this is still the PrintWriter that removes from unwritten, so first copy unwritten
-        for (Map.Entry<String, String> e : new HashMap<>(unwritten).entrySet()) {
+
+        // Yoink the unwritten field so it doesn't get modified by the custom PrintWriter
+        Map<String, String> toWrite = unwritten;
+        unwritten = null;
+
+        for (Map.Entry<String, String> e : toWrite.entrySet()) {
             writer.print(e.getKey());
             writer.print(':');
             writer.println(e.getValue());
