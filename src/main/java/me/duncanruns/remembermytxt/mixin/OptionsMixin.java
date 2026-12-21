@@ -113,7 +113,7 @@ public abstract class OptionsMixin {
 
             @Override
             public void print(String s) {
-                if (readyForValue) {
+                if (readyForValue && unwritten != null) {
                     unwritten.remove(s);
                     readyForValue = false;
                 }
