@@ -71,6 +71,7 @@ public abstract class GameOptionsMixin {
             }
         });
         unacceptedKeys.remove("version");
+        unacceptedKeys.remove("fullscreenResolution");
         unacceptedOptions = new HashMap<>();
         for (String key : unacceptedKeys.toArray(new String[0])) {
             RememberMyTxt.log(Level.INFO, "Unaccepted Key: \"" + key + "\" with value: " + loadedData.get(key));
