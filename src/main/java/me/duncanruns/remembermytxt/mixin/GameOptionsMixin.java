@@ -77,6 +77,7 @@ public abstract class GameOptionsMixin {
             }
         });
         unacceptedKeys.remove("version");
+        unacceptedKeys.remove("fullscreenResolution");
         unacceptedOptions = new HashMap<>();
         for (String key : unacceptedKeys) {
             loadedData.getString(key).ifPresent(s -> {
